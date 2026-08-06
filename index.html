@@ -38,7 +38,7 @@
     .queue-list { font-size: 13px; color: #64748b; margin-top: 10px; max-height: 130px; overflow-y: auto; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #f1f5f9; }
     .status-badge { text-align: center; font-size: 11px; color: #16a34a; font-weight: bold; margin-bottom: 10px; }
     
-    /* Class Khusus Tombol Admin/Operator */
+    /* Disembunyikan untuk HP pengunjung */
     .admin-controls { display: none; }
   </style>
 </head>
@@ -57,7 +57,6 @@
       <div class="nomor box1-color" id="displayBox1">A-000</div>
       <div class="customer-name" id="nameBox1">-</div>
       
-      <!-- Tombol ini hanya muncul di Mode Operator/Admin -->
       <div class="admin-controls">
         <button class="btn-box1" onclick="panggilBerikutnya(1)">Panggil Berikutnya</button>
         <button class="btn-reset" onclick="resetBox(1)">Reset Antrian</button>
@@ -75,7 +74,6 @@
       <div class="nomor box2-color" id="displayBox2">B-000</div>
       <div class="customer-name" id="nameBox2">-</div>
       
-      <!-- Tombol ini hanya muncul di Mode Operator/Admin -->
       <div class="admin-controls">
         <button class="btn-box2" onclick="panggilBerikutnya(2)">Panggil Berikutnya</button>
         <button class="btn-reset" onclick="resetBox(2)">Reset Antrian</button>
@@ -108,6 +106,12 @@
         <div style="font-size:36px; font-weight:bold; color:#0f172a;" id="userNomor">A-001</div>
         <div style="font-weight:bold; color:#334155;" id="userNama">Nama Pengunjung</div>
         <div style="font-size:12px; color:#64748b; margin-top:5px;" id="userBox">Photobox 1</div>
+        
+        <!-- TAMPILAN ESTIMASI WAKTU TUNGGU -->
+        <div style="margin-top:12px; padding:10px; background:#e0f2fe; border-radius:8px; font-size:13px; color:#0369a1; font-weight:600;" id="userEstimasi">
+          ⏱️ Estimasi Waktu Tunggu: ~4 Menit
+        </div>
+
         <button style="background:#64748b; margin-top:10px;" onclick="resetForm()">Ambil Antrian Lagi</button>
       </div>
 
@@ -122,7 +126,9 @@
   </div>
 
   <script>
-    // Konfigurasi Firebase Anda
+    // DURASI RATA-RATA DITETAPKAN 4 MENIT PER SESI
+    const DURASI_PER_SESI = 4;
+
     const firebaseConfig = {
       apiKey: "AIzaSyAS6O7RwtIP20DqgZSq9iH-yOypjAkCr6g",
       authDomain: "flashbooth-photobox.firebaseapp.com",
@@ -143,12 +149,10 @@
     let counterBox2 = 1;
 
     window.onload = function() {
-      // Deteksi URL param untuk cek apakah ini Admin
       const urlParams = new URLSearchParams(window.location.search);
       const isAdmin = urlParams.get('admin') === 'true';
 
       if (isAdmin) {
-        // Tampilkan tombol pemanggil & reset
         const adminElements = document.querySelectorAll('.admin-controls');
         adminElements.forEach(el => el.style.display = 'block');
         document.getElementById('roleSubtitle').innerText = "Mode Operator - Panel Panggilan & Kontrol";
@@ -156,7 +160,6 @@
         document.getElementById('roleSubtitle').style.fontWeight = "bold";
       }
 
-      // Generate QR Code bersih (link murni pengunjung)
       const cleanUrl = window.location.origin + window.location.pathname;
       new QRCode(document.getElementById("qrcode"), {
         text: cleanUrl,
@@ -164,7 +167,6 @@
         height: 110
       });
       
-      // Sinkronisasi data real-time
       db.ref('flashbooth').on('value', (snapshot) => {
         const data = snapshot.val();
         if (data) {
@@ -219,15 +221,22 @@
 
       let tiketNo = "";
       let boxText = "";
+      let estimasiMenit = 0;
 
       if (box === "1") {
         tiketNo = formatNomor("A", counterBox1++);
         antrianBox1.push({ nomor: tiketNo, nama: nama });
         boxText = "Photobox 1";
+        
+        // Hitung estimasi waktu berdasarkan antrian Box 1 (Panjang Antrian * 4 Menit)
+        estimasiMenit = antrianBox1.length * DURASI_PER_SESI;
       } else {
         tiketNo = formatNomor("B", counterBox2++);
         antrianBox2.push({ nomor: tiketNo, nama: nama });
         boxText = "Photobox 2";
+        
+        // Hitung estimasi waktu berdasarkan antrian Box 2 (Panjang Antrian * 4 Menit)
+        estimasiMenit = antrianBox2.length * DURASI_PER_SESI;
       }
 
       syncToFirebase();
@@ -237,6 +246,9 @@
       document.getElementById("userNomor").innerText = tiketNo;
       document.getElementById("userNama").innerText = nama;
       document.getElementById("userBox").innerText = boxText;
+      
+      // Update pesan estimasi waktu tunggu
+      document.getElementById("userEstimasi").innerText = `⏱️ Estimasi Waktu Tunggu: ~${estimasiMenit} Menit`;
     }
 
     function resetForm() {
