@@ -1,355 +1,176 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sistem Antrian Flashbooth Multi-Box</title>
+<!-- HEADER BANNER BRANDING FLASHBOOTH -->
+<div class="flashbooth-hero-header">
+  <div class="header-overlay"></div>
   
-  <!-- Library QR Code Generator -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
-  <!-- Firebase SDK Version 9 (Compat Mode) -->
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-
-  <style>
-    * { box-sizing: border-box; }
-    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; background-color: #f0f2f5; margin: 0; padding: 20px; color: #333; }
-    h1 { margin-bottom: 5px; color: #1e293b; letter-spacing: 0.5px; }
-    .subtitle { color: #64748b; margin-bottom: 25px; font-size: 14px; }
-    .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 1100px; margin: 0 auto; }
-    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); flex: 1; min-width: 300px; max-width: 350px; text-align: left; }
-    .card-title { font-size: 18px; font-weight: bold; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; text-align: center; }
-    .nomor { font-size: 48px; font-weight: bold; text-align: center; margin: 15px 0 5px 0; }
-    .box1-color { color: #2563eb; }
-    .box2-color { color: #9333ea; }
-    .customer-name { text-align: center; font-size: 18px; font-weight: 600; color: #475569; min-height: 25px; }
-    button { color: white; border: none; padding: 11px 15px; font-size: 14px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 8px; transition: background 0.2s; }
-    .btn-box1 { background: #2563eb; }
-    .btn-box1:hover { background: #1d4ed8; }
-    .btn-box2 { background: #9333ea; }
-    .btn-box2:hover { background: #7e22ce; }
-    .btn-reset { background: #ef4444; }
-    .btn-reset:hover { background: #dc2626; }
-    
-    input, select { width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
-    .ticket-result { background: #f0f9ff; border: 2px dashed #0284c7; padding: 15px; border-radius: 8px; text-align: center; display: none; margin-top: 15px; }
-    .qr-container { text-align: center; margin: 15px auto; display: flex; justify-content: center; }
-    .queue-list { font-size: 13px; color: #64748b; margin-top: 10px; max-height: 130px; overflow-y: auto; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #f1f5f9; }
-    .status-badge { text-align: center; font-size: 11px; color: #16a34a; font-weight: bold; margin-bottom: 10px; }
-    
-    /* Style Estimasi / Timer */
-    .timer-box { margin-top:12px; padding:10px; background:#e0f2fe; border-radius:8px; font-size:13px; color:#0369a1; font-weight:600; text-align:center; }
-    .timer-active { background:#dcfce7; color:#15803d; font-size:15px; animation: pulse 1.5s infinite; }
-
-    @keyframes pulse {
-      0% { transform: scale(1); }
-      50% { transform: scale(1.02); }
-      100% { transform: scale(1); }
-    }
-
-    .admin-controls { display: none; }
-  </style>
-</head>
-<body>
-
-  <h1>FLASHBOOTH QUEUE SYSTEM</h1>
-  <p class="subtitle" id="roleSubtitle">Mode Pengunjung - Ambil Tiket & Pantau Antrian</p>
-  <div class="status-badge" id="dbStatus">⚡ Terhubung ke Realtime Database</div>
-
-  <div class="container">
-    
-    <!-- PHOTOBOX 1 -->
-    <div class="card">
-      <h2 class="card-title" style="color:#2563eb;">PHOTOBOX 1</h2>
-      <div style="text-align:center; font-size:13px; color:#64748b;">Sedang Foto:</div>
-      <div class="nomor box1-color" id="displayBox1">A-000</div>
-      <div class="customer-name" id="nameBox1">-</div>
-      
-      <div class="admin-controls">
-        <button class="btn-box1" onclick="panggilBerikutnya(1)">Panggil Berikutnya</button>
-        <button class="btn-reset" onclick="resetBox(1)">Reset Antrian</button>
-      </div>
-
-      <hr style="border:0; border-top:1px solid #f1f5f9; margin:15px 0;">
-      <strong>Daftar Menunggu Box 1:</strong>
-      <div class="queue-list" id="listQueue1">Belum ada antrian</div>
-    </div>
-
-    <!-- PHOTOBOX 2 -->
-    <div class="card">
-      <h2 class="card-title" style="color:#9333ea;">PHOTOBOX 2</h2>
-      <div style="text-align:center; font-size:13px; color:#64748b;">Sedang Foto:</div>
-      <div class="nomor box2-color" id="displayBox2">B-000</div>
-      <div class="customer-name" id="nameBox2">-</div>
-      
-      <div class="admin-controls">
-        <button class="btn-box2" onclick="panggilBerikutnya(2)">Panggil Berikutnya</button>
-        <button class="btn-reset" onclick="resetBox(2)">Reset Antrian</button>
-      </div>
-
-      <hr style="border:0; border-top:1px solid #f1f5f9; margin:15px 0;">
-      <strong>Daftar Menunggu Box 2:</strong>
-      <div class="queue-list" id="listQueue2">Belum ada antrian</div>
-    </div>
-
-    <!-- FORM PENGUNJUNG & QR CODE -->
-    <div class="card">
-      <h2 class="card-title" style="color:#0f172a;">AMBIL TIKET</h2>
-      
-      <div id="formArea">
-        <label><strong>Nama Pemesan:</strong></label>
-        <input type="text" id="inputNama" placeholder="Masukkan nama Anda..." required>
-
-        <label><strong>Pilih Photobox:</strong></label>
-        <select id="inputBox">
-          <option value="1">Photobox 1 (A)</option>
-          <option value="2">Photobox 2 (B)</option>
-        </select>
-
-        <button style="background:#10b981;" onclick="ambilAntrian()">Ambil Nomor Antrian</button>
-      </div>
-
-      <div class="ticket-result" id="ticketResult">
-        <div style="font-size:12px; color:#64748b;">Tiket Antrian Anda:</div>
-        <div style="font-size:36px; font-weight:bold; color:#0f172a;" id="userNomor">A-001</div>
-        <div style="font-weight:bold; color:#334155;" id="userNama">Nama Pengunjung</div>
-        <div style="font-size:12px; color:#64748b; margin-top:5px;" id="userBox">Photobox 1</div>
-        
-        <!-- TAMPILAN ESTIMASI REALTIME -->
-        <div class="timer-box" id="userEstimasi">
-          ⏱️ Estimasi Sisa Waktu: <span id="timerText">--:--</span>
-        </div>
-
-        <button style="background:#64748b; margin-top:10px;" onclick="resetForm()">Ambil Antrian Lagi</button>
-      </div>
-
-      <hr style="border:0; border-top:1px solid #f1f5f9; margin:20px 0;">
-      
-      <div style="text-align:center;">
-        <strong style="font-size:13px; color:#475569;">Scan QR ini dari HP untuk ambil tiket:</strong>
-        <div class="qr-container" id="qrcode"></div>
-      </div>
-    </div>
-
+  <!-- ELEMEN DEKORATIF ELEGAN -->
+  <div class="decor-strip left-strip">
+    <div class="photo-frame"></div>
+    <div class="photo-frame"></div>
+    <div class="photo-frame"></div>
   </div>
 
-  <script>
-    const DURASI_PER_SESI = 4; // 4 Menit per sesi foto
+  <div class="decor-strip right-strip">
+    <div class="photo-frame"></div>
+    <div class="photo-frame"></div>
+    <div class="photo-frame"></div>
+  </div>
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyAS6O7RwtIP20DqgZSq9iH-yOypjAkCr6g",
-      authDomain: "flashbooth-photobox.firebaseapp.com",
-      databaseURL: "https://flashbooth-photobox-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "flashbooth-photobox",
-      storageBucket: "flashbooth-photobox.firebasestorage.app",
-      messagingSenderId: "279812178822",
-      appId: "1:279812178822:web:7f963027fda4cc53f12207",
-      measurementId: "G-0P2TFW9ZE0"
-    };
+  <!-- KONTEN UTAMA HEADER -->
+  <div class="header-content">
+    <div class="logo-card">
+      <img src="logo flashbooth.png" alt="Flashbooth Logo" class="main-logo" onerror="this.src='logo.png'">
+    </div>
+    
+    <div class="brand-tagline">
+      <span class="badge-est">EST 2023</span>
+      <h1 class="system-title">ONLINE QUEUE SYSTEM</h1>
+      <p class="sub-tagline">Capture Your Moments • Instant Queue Experience</p>
+    </div>
 
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
+    <div class="status-indicator">
+      <span class="live-dot"></span> <span id="dbStatusText">Realtime Sync Active</span>
+    </div>
+  </div>
+</div>
 
-    let antrianBox1 = [];
-    let antrianBox2 = [];
-    let counterBox1 = 1;
-    let counterBox2 = 1;
+<!-- STYLESHEET KHUSUS HEADER PHOTOBOOTH -->
+<style>
+  /* HERO HEADER WRAPPER */
+  .flashbooth-hero-header {
+    position: relative;
+    background: linear-gradient(135deg, #000B76 0%, #001B9A 50%, #00A3DA 100%);
+    padding: 40px 20px 30px 20px;
+    border-bottom: 5px solid #00A3DA;
+    box-shadow: 0 8px 25px rgba(0, 11, 118, 0.3);
+    overflow: hidden;
+    text-align: center;
+    margin-bottom: 30px;
+  }
 
-    let myTicketNomor = null;
-    let myTicketBox = null;
+  /* OVERLAY EFEK CAHAYA FLASH */
+  .header-overlay {
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0) 70%);
+    pointer-events: none;
+    animation: flashGlow 6s infinite alternate ease-in-out;
+  }
 
-    window.onload = function() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const isAdmin = urlParams.get('admin') === 'true';
+  @keyframes flashGlow {
+    0% { transform: scale(0.9); opacity: 0.6; }
+    100% { transform: scale(1.1); opacity: 1; }
+  }
 
-      if (isAdmin) {
-        const adminElements = document.querySelectorAll('.admin-controls');
-        adminElements.forEach(el => el.style.display = 'block');
-        document.getElementById('roleSubtitle').innerText = "Mode Operator - Panel Panggilan & Kontrol";
-        document.getElementById('roleSubtitle').style.color = "#2563eb";
-        document.getElementById('roleSubtitle').style.fontWeight = "bold";
-      }
+  /* KARTU LOGO UTAMA */
+  .logo-card {
+    display: inline-block;
+    background: #ffffff;
+    padding: 16px 32px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), 0 0 0 4px rgba(255, 255, 255, 0.2);
+    transform: translateY(0);
+    transition: transform 0.3s ease;
+    margin-bottom: 15px;
+  }
 
-      const cleanUrl = window.location.origin + window.location.pathname;
-      new QRCode(document.getElementById("qrcode"), {
-        text: cleanUrl,
-        width: 110,
-        height: 110
-      });
-      
-      // Listener Firebase Realtime
-      db.ref('flashbooth').on('value', (snapshot) => {
-        const data = snapshot.val();
-        if (data) {
-          antrianBox1 = data.antrianBox1 || [];
-          antrianBox2 = data.antrianBox2 || [];
-          counterBox1 = data.counterBox1 || 1;
-          counterBox2 = data.counterBox2 || 1;
-          
-          let active1 = data.activeBox1 ? data.activeBox1 : { nomor: "A-000", nama: "-" };
-          let active2 = data.activeBox2 ? data.activeBox2 : { nomor: "B-000", nama: "-" };
+  .logo-card:hover {
+    transform: translateY(-3px);
+  }
 
-          document.getElementById("displayBox1").innerText = active1.nomor;
-          document.getElementById("nameBox1").innerText = active1.nama;
-          
-          document.getElementById("displayBox2").innerText = active2.nomor;
-          document.getElementById("nameBox2").innerText = active2.nama;
-          
-          renderQueueLists();
-          
-          // Hitung ulang estimasi waktu begitu ada perubahan di database
-          updateDynamicEstimation(active1, active2);
-        }
-      });
-    };
+  .main-logo {
+    max-height: 90px;
+    width: auto;
+    display: block;
+    object-fit: contain;
+  }
 
-    function formatNomor(prefix, angka) {
-      return prefix + "-" + String(angka).padStart(3, '0');
-    }
+  /* TIPOGRAFI BRANDING */
+  .system-title {
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    margin: 10px 0 4px 0;
+    text-transform: uppercase;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
 
-    function syncToFirebase(active1 = null, active2 = null) {
-      const currentActive1 = active1 || {
-        nomor: document.getElementById("displayBox1").innerText,
-        nama: document.getElementById("nameBox1").innerText
-      };
-      const currentActive2 = active2 || {
-        nomor: document.getElementById("displayBox2").innerText,
-        nama: document.getElementById("nameBox2").innerText
-      };
+  .sub-tagline {
+    color: #e0f2fe;
+    font-size: 13px;
+    letter-spacing: 0.8px;
+    margin: 0 0 15px 0;
+    opacity: 0.9;
+  }
 
-      db.ref('flashbooth').set({
-        antrianBox1: antrianBox1,
-        antrianBox2: antrianBox2,
-        counterBox1: counterBox1,
-        counterBox2: counterBox2,
-        activeBox1: currentActive1,
-        activeBox2: currentActive2
-      });
-    }
+  .badge-est {
+    background: #00A3DA;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 3px 10px;
+    border-radius: 12px;
+    letter-spacing: 1.5px;
+  }
 
-    function ambilAntrian() {
-      let nama = document.getElementById("inputNama").value.trim();
-      let box = document.getElementById("inputBox").value;
+  /* STATUS LIVE DOT */
+  .status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    padding: 5px 14px;
+    border-radius: 20px;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+  }
 
-      if (!nama) {
-        alert("Silakan masukkan nama Anda terlebih dahulu!");
-        return;
-      }
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    background-color: #22c55e;
+    border-radius: 50%;
+    box-shadow: 0 0 8px #22c55e;
+    animation: blink 1.5s infinite;
+  }
 
-      let tiketNo = "";
-      let boxText = "";
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
 
-      if (box === "1") {
-        tiketNo = formatNomor("A", counterBox1++);
-        antrianBox1.push({ nomor: tiketNo, nama: nama });
-        boxText = "Photobox 1";
-      } else {
-        tiketNo = formatNomor("B", counterBox2++);
-        antrianBox2.push({ nomor: tiketNo, nama: nama });
-        boxText = "Photobox 2";
-      }
+  /* DEKORASI BINGKAI FOTO FILMSTRIP */
+  .decor-strip {
+    position: absolute;
+    top: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    opacity: 0.15;
+    pointer-events: none;
+  }
 
-      myTicketNomor = tiketNo;
-      myTicketBox = box;
+  .left-strip { left: 20px; transform: rotate(-8deg); }
+  .right-strip { right: 20px; transform: rotate(8deg); }
 
-      syncToFirebase();
+  .photo-frame {
+    width: 45px;
+    height: 35px;
+    background: #ffffff;
+    border-radius: 4px;
+    border: 3px solid #000;
+  }
 
-      document.getElementById("formArea").style.display = "none";
-      document.getElementById("ticketResult").style.display = "block";
-      document.getElementById("userNomor").innerText = tiketNo;
-      document.getElementById("userNama").innerText = nama;
-      document.getElementById("userBox").innerText = boxText;
-    }
-
-    // HITUNG ESTIMASI DINAMIS BERDASARKAN POSISI ANTRIAN DI DEPANNYA
-    function updateDynamicEstimation(active1, active2) {
-      if (!myTicketNomor) return;
-
-      let timerElement = document.getElementById("userEstimasi");
-
-      // Cek apakah nomor pengguna sedang dipanggil
-      let isMyTurn = (myTicketBox === "1" && active1.nomor === myTicketNomor) || 
-                     (myTicketBox === "2" && active2.nomor === myTicketNomor);
-
-      if (isMyTurn) {
-        timerElement.className = "timer-box timer-active";
-        timerElement.innerHTML = "📸 <strong>GILIRAN ANDA SEKARANG!</strong><br>Silakan Masuk ke Photobox";
-        return;
-      }
-
-      // Cari posisi tiket saya di daftar antrian
-      let currentQueue = (myTicketBox === "1") ? antrianBox1 : antrianBox2;
-      let positionIndex = currentQueue.findIndex(item => item.nomor === myTicketNomor);
-
-      if (positionIndex !== -1) {
-        // Posisi dalam antrian (0 berarti orang pertama yang akan dipanggil berikutnya)
-        let orangDiDepan = positionIndex; // Berapa orang di daftar tunggu sebelum dia
-        let estMenit = (orangDiDepan + 1) * DURASI_PER_SESI; // Orang di depan + sesi yang sedang jalan
-
-        timerElement.className = "timer-box";
-        timerElement.innerHTML = `⏱️ Estimasi Sisa Waktu: <strong>~${estMenit} Menit</strong><br><small style="font-size:11px; opacity:0.8;">(${orangDiDepan} antrian di depan Anda)</small>`;
-      }
-    }
-
-    function resetForm() {
-      myTicketNomor = null;
-      myTicketBox = null;
-      
-      let timerElement = document.getElementById("userEstimasi");
-      timerElement.className = "timer-box";
-
-      document.getElementById("inputNama").value = "";
-      document.getElementById("formArea").style.display = "block";
-      document.getElementById("ticketResult").style.display = "none";
-    }
-
-    function panggilBerikutnya(box) {
-      if (box === 1) {
-        if (antrianBox1.length === 0) {
-          alert("Tidak ada antrian di Photobox 1!");
-          return;
-        }
-        let panggil = antrianBox1.shift();
-        syncToFirebase(panggil, null);
-      } else {
-        if (antrianBox2.length === 0) {
-          alert("Tidak ada antrian di Photobox 2!");
-          return;
-        }
-        let panggil = antrianBox2.shift();
-        syncToFirebase(null, panggil);
-      }
-    }
-
-    function resetBox(box) {
-      if (confirm("Yakin ingin mengosongkan antrian Box " + box + "?")) {
-        if (box === 1) {
-          antrianBox1 = [];
-          counterBox1 = 1;
-          syncToFirebase({ nomor: "A-000", nama: "-" }, null);
-        } else {
-          antrianBox2 = [];
-          counterBox2 = 1;
-          syncToFirebase(null, { nomor: "B-000", nama: "-" });
-        }
-      }
-    }
-
-    function renderQueueLists() {
-      let html1 = antrianBox1.length === 0 ? "Belum ada antrian" : "";
-      antrianBox1.forEach((item, index) => {
-        html1 += `<div>${index + 1}. <strong>${item.nomor}</strong> - ${item.nama}</div>`;
-      });
-      document.getElementById("listQueue1").innerHTML = html1;
-
-      let html2 = antrianBox2.length === 0 ? "Belum ada antrian" : "";
-      antrianBox2.forEach((item, index) => {
-        html2 += `<div>${index + 1}. <strong>${item.nomor}</strong> - ${item.nama}</div>`;
-      });
-      document.getElementById("listQueue2").innerHTML = html2;
-    }
-  </script>
-
-</body>
-</html>
+  /* RESPONSIVE DESIGN UNTUK HP */
+  @media (max-width: 600px) {
+    .main-logo { max-height: 65px; }
+    .system-title { font-size: 18px; }
+    .decor-strip { display: none; }
+    .flashbooth-hero-header { padding: 30px 15px 20px 15px; }
+  }
+</style>
