@@ -37,12 +37,15 @@
     .qr-container { text-align: center; margin: 15px auto; display: flex; justify-content: center; }
     .queue-list { font-size: 13px; color: #64748b; margin-top: 10px; max-height: 130px; overflow-y: auto; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #f1f5f9; }
     .status-badge { text-align: center; font-size: 11px; color: #16a34a; font-weight: bold; margin-bottom: 10px; }
+    
+    /* Class Khusus Tombol Admin/Operator */
+    .admin-controls { display: none; }
   </style>
 </head>
 <body>
 
   <h1>FLASHBOOTH QUEUE SYSTEM</h1>
-  <p class="subtitle">Sistem Antrian Digital Real-Time dengan Pilihan Photobox & Scan QR Tiket</p>
+  <p class="subtitle" id="roleSubtitle">Mode Pengunjung - Ambil Tiket & Pantau Antrian</p>
   <div class="status-badge" id="dbStatus">⚡ Terhubung ke Realtime Database</div>
 
   <div class="container">
@@ -53,8 +56,13 @@
       <div style="text-align:center; font-size:13px; color:#64748b;">Sedang Foto:</div>
       <div class="nomor box1-color" id="displayBox1">A-000</div>
       <div class="customer-name" id="nameBox1">-</div>
-      <button class="btn-box1" onclick="panggilBerikutnya(1)">Panggil Berikutnya</button>
-      <button class="btn-reset" onclick="resetBox(1)">Reset Antrian</button>
+      
+      <!-- Tombol ini hanya muncul di Mode Operator/Admin -->
+      <div class="admin-controls">
+        <button class="btn-box1" onclick="panggilBerikutnya(1)">Panggil Berikutnya</button>
+        <button class="btn-reset" onclick="resetBox(1)">Reset Antrian</button>
+      </div>
+
       <hr style="border:0; border-top:1px solid #f1f5f9; margin:15px 0;">
       <strong>Daftar Menunggu Box 1:</strong>
       <div class="queue-list" id="listQueue1">Belum ada antrian</div>
@@ -66,8 +74,13 @@
       <div style="text-align:center; font-size:13px; color:#64748b;">Sedang Foto:</div>
       <div class="nomor box2-color" id="displayBox2">B-000</div>
       <div class="customer-name" id="nameBox2">-</div>
-      <button class="btn-box2" onclick="panggilBerikutnya(2)">Panggil Berikutnya</button>
-      <button class="btn-reset" onclick="resetBox(2)">Reset Antrian</button>
+      
+      <!-- Tombol ini hanya muncul di Mode Operator/Admin -->
+      <div class="admin-controls">
+        <button class="btn-box2" onclick="panggilBerikutnya(2)">Panggil Berikutnya</button>
+        <button class="btn-reset" onclick="resetBox(2)">Reset Antrian</button>
+      </div>
+
       <hr style="border:0; border-top:1px solid #f1f5f9; margin:15px 0;">
       <strong>Daftar Menunggu Box 2:</strong>
       <div class="queue-list" id="listQueue2">Belum ada antrian</div>
@@ -109,7 +122,7 @@
   </div>
 
   <script>
-    // Konfigurasi Firebase dari akun Anda
+    // Konfigurasi Firebase Anda
     const firebaseConfig = {
       apiKey: "AIzaSyAS6O7RwtIP20DqgZSq9iH-yOypjAkCr6g",
       authDomain: "flashbooth-photobox.firebaseapp.com",
@@ -121,7 +134,6 @@
       measurementId: "G-0P2TFW9ZE0"
     };
 
-    // Inisialisasi Firebase Realtime Database
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
@@ -131,13 +143,28 @@
     let counterBox2 = 1;
 
     window.onload = function() {
+      // Deteksi URL param untuk cek apakah ini Admin
+      const urlParams = new URLSearchParams(window.location.search);
+      const isAdmin = urlParams.get('admin') === 'true';
+
+      if (isAdmin) {
+        // Tampilkan tombol pemanggil & reset
+        const adminElements = document.querySelectorAll('.admin-controls');
+        adminElements.forEach(el => el.style.display = 'block');
+        document.getElementById('roleSubtitle').innerText = "Mode Operator - Panel Panggilan & Kontrol";
+        document.getElementById('roleSubtitle').style.color = "#2563eb";
+        document.getElementById('roleSubtitle').style.fontWeight = "bold";
+      }
+
+      // Generate QR Code bersih (link murni pengunjung)
+      const cleanUrl = window.location.origin + window.location.pathname;
       new QRCode(document.getElementById("qrcode"), {
-        text: window.location.href,
+        text: cleanUrl,
         width: 110,
         height: 110
       });
       
-      // Sinkronisasi data real-time dengan Firebase
+      // Sinkronisasi data real-time
       db.ref('flashbooth').on('value', (snapshot) => {
         const data = snapshot.val();
         if (data) {
