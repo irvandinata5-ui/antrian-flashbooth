@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Display Antrian TV - Flashbooth</title>
 
-  <!-- Firebase SDK Version 9 (Compat Mode) -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
@@ -23,7 +22,6 @@
       overflow: hidden;
     }
 
-    /* HEADER DISPLAY TV */
     .tv-header {
       background: linear-gradient(135deg, #000B76 0%, #001B9A 50%, #00A3DA 100%);
       padding: 15px 40px;
@@ -58,7 +56,6 @@
       border: 1px solid rgba(255,255,255,0.2);
     }
 
-    /* MAIN CONTAINER SETUP 2 BOX */
     .tv-container {
       display: flex;
       flex: 1;
@@ -128,7 +125,6 @@
       border: 1px solid #334155;
     }
 
-    /* FOOTER RUNNING TEXT */
     .tv-footer {
       background: #0284c7;
       color: #ffffff;
@@ -150,9 +146,8 @@
       100% { transform: translate(-100%, 0); }
     }
 
-    /* ANIMASI KEDIP SAAT DIPANGGIL */
     .calling-anim {
-      animation: flashBorder 1s infinite alternate;
+      animation: flashBorder 1.2s infinite alternate;
     }
 
     @keyframes flashBorder {
@@ -163,17 +158,14 @@
 </head>
 <body>
 
-  <!-- HEADER -->
   <div class="tv-header">
     <img src="logo%20flashbooth.png" alt="Flashbooth Logo" class="brand-logo">
     <h1 class="tv-title">FLASHBOOTH QUEUE DISPLAY</h1>
     <div class="clock-display" id="clock">00:00:00 WIB</div>
   </div>
 
-  <!-- MAIN DISPLAY -->
   <div class="tv-container">
     
-    <!-- PHOTOBOX 1 -->
     <div class="box-card box1-theme" id="cardBox1">
       <div class="box-header box1-header">PHOTOBOX 1</div>
       <div class="status-label">SEDANG DIPANGGIL / FOTO:</div>
@@ -181,7 +173,6 @@
       <div class="name-display" id="nameBox1">-</div>
     </div>
 
-    <!-- PHOTOBOX 2 -->
     <div class="box-card box2-theme" id="cardBox2">
       <div class="box-header box2-header">PHOTOBOX 2</div>
       <div class="status-label">SEDANG DIPANGGIL / FOTO:</div>
@@ -191,7 +182,6 @@
 
   </div>
 
-  <!-- RUNNING TEXT -->
   <div class="tv-footer">
     <div class="marquee-text">
       📸 Selamat Datang di Flashbooth Photobox! • Harap bersiap jika nomor antrian Anda mendekati giliran • Nikmati momen seru foto bersama teman dan keluarga!
@@ -213,16 +203,13 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
-    let lastActive1 = "";
-    let lastActive2 = "";
+    let lastTriggerTime = 0;
 
-    // Jam Digital Realtime
     setInterval(() => {
       const now = new Date();
       document.getElementById('clock').innerText = now.toLocaleTimeString('id-ID') + " WIB";
     }, 1000);
 
-    // Sound Bell Ding-Dong
     function playDingDong() {
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = audioCtx.createOscillator();
@@ -242,13 +229,12 @@
       osc.stop(audioCtx.currentTime + 1.2);
     }
 
-    // Suara Panggilan Manusia (Text to Speech Bahasa Indonesia)
     function speakCall(nomor, nama, box) {
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
 
         let cleanNomor = nomor.replace('-', ' ');
-        let text = `Nomor antrian ${cleanNomor}, atas nama ${nama}, silakan menuju Photobox ${box}`;
+        let text = `Panggilan untuk nomor antrian ${cleanNomor}, atas nama ${nama}, silakan segera menuju Photobox ${box}`;
 
         let utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = 'id-ID';
@@ -261,7 +247,6 @@
       }
     }
 
-    // Realtime Database Listener
     window.onload = function() {
       db.ref('flashbooth').on('value', (snapshot) => {
         const data = snapshot.val();
@@ -269,21 +254,22 @@
           let active1 = data.activeBox1 ? data.activeBox1 : { nomor: "A-000", nama: "-" };
           let active2 = data.activeBox2 ? data.activeBox2 : { nomor: "B-000", nama: "-" };
 
-          if (active1.nomor !== "A-000" && active1.nomor !== lastActive1) {
-            triggerCall(1, active1.nomor, active1.nama);
-            lastActive1 = active1.nomor;
-          }
-
-          if (active2.nomor !== "B-000" && active2.nomor !== lastActive2) {
-            triggerCall(2, active2.nomor, active2.nama);
-            lastActive2 = active2.nomor;
-          }
-
           document.getElementById("numBox1").innerText = active1.nomor;
           document.getElementById("nameBox1").innerText = active1.nama;
 
           document.getElementById("numBox2").innerText = active2.nomor;
           document.getElementById("nameBox2").innerText = active2.nama;
+
+          // Cek pemicu panggilan ulang / panggilan baru
+          if (data.lastTriggerTime && data.lastTriggerTime !== lastTriggerTime) {
+            lastTriggerTime = data.lastTriggerTime;
+            
+            if (data.lastTriggerBox === 1 && active1.nomor !== "A-000") {
+              triggerCall(1, active1.nomor, active1.nama);
+            } else if (data.lastTriggerBox === 2 && active2.nomor !== "B-000") {
+              triggerCall(2, active2.nomor, active2.nama);
+            }
+          }
         }
       });
     };
