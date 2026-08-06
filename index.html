@@ -38,6 +38,16 @@
     .queue-list { font-size: 13px; color: #64748b; margin-top: 10px; max-height: 130px; overflow-y: auto; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #f1f5f9; }
     .status-badge { text-align: center; font-size: 11px; color: #16a34a; font-weight: bold; margin-bottom: 10px; }
     
+    /* Style Estimasi / Timer */
+    .timer-box { margin-top:12px; padding:10px; background:#e0f2fe; border-radius:8px; font-size:13px; color:#0369a1; font-weight:600; text-align:center; }
+    .timer-active { background:#dcfce7; color:#15803d; font-size:15px; animation: pulse 1.5s infinite; }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+
     /* Disembunyikan untuk HP pengunjung */
     .admin-controls { display: none; }
   </style>
@@ -107,9 +117,9 @@
         <div style="font-weight:bold; color:#334155;" id="userNama">Nama Pengunjung</div>
         <div style="font-size:12px; color:#64748b; margin-top:5px;" id="userBox">Photobox 1</div>
         
-        <!-- TAMPILAN ESTIMASI WAKTU TUNGGU -->
-        <div style="margin-top:12px; padding:10px; background:#e0f2fe; border-radius:8px; font-size:13px; color:#0369a1; font-weight:600;" id="userEstimasi">
-          ⏱️ Estimasi Waktu Tunggu: ~4 Menit
+        <!-- TAMPILAN ESTIMASI WAKTU / COUNTDOWN -->
+        <div class="timer-box" id="userEstimasi">
+          ⏱️ Estimasi Waktu Tunggu: <span id="timerText">04:00</span>
         </div>
 
         <button style="background:#64748b; margin-top:10px;" onclick="resetForm()">Ambil Antrian Lagi</button>
@@ -126,8 +136,7 @@
   </div>
 
   <script>
-    // DURASI RATA-RATA DITETAPKAN 4 MENIT PER SESI
-    const DURASI_PER_SESI = 4;
+    const DURASI_PER_SESI = 4; // 4 menit per antrian
 
     const firebaseConfig = {
       apiKey: "AIzaSyAS6O7RwtIP20DqgZSq9iH-yOypjAkCr6g",
@@ -148,6 +157,12 @@
     let counterBox1 = 1;
     let counterBox2 = 1;
 
+    // Variabel Simpan Tiket Pengunjung
+    let myTicketNomor = null;
+    let myTicketBox = null;
+    let remainingSeconds = 0;
+    let countdownInterval = null;
+
     window.onload = function() {
       const urlParams = new URLSearchParams(window.location.search);
       const isAdmin = urlParams.get('admin') === 'true';
@@ -167,6 +182,7 @@
         height: 110
       });
       
+      // Realtime Database Listener
       db.ref('flashbooth').on('value', (snapshot) => {
         const data = snapshot.val();
         if (data) {
@@ -175,13 +191,19 @@
           counterBox1 = data.counterBox1 || 1;
           counterBox2 = data.counterBox2 || 1;
           
-          document.getElementById("displayBox1").innerText = data.activeBox1 ? data.activeBox1.nomor : "A-000";
-          document.getElementById("nameBox1").innerText = data.activeBox1 ? data.activeBox1.nama : "-";
+          let active1 = data.activeBox1 ? data.activeBox1 : { nomor: "A-000", nama: "-" };
+          let active2 = data.activeBox2 ? data.activeBox2 : { nomor: "B-000", nama: "-" };
+
+          document.getElementById("displayBox1").innerText = active1.nomor;
+          document.getElementById("nameBox1").innerText = active1.nama;
           
-          document.getElementById("displayBox2").innerText = data.activeBox2 ? data.activeBox2.nomor : "B-000";
-          document.getElementById("nameBox2").innerText = data.activeBox2 ? data.activeBox2.nama : "-";
+          document.getElementById("displayBox2").innerText = active2.nomor;
+          document.getElementById("nameBox2").innerText = active2.nama;
           
           renderQueueLists();
+          
+          // Cek jika nomor pengunjung sedang dipanggil!
+          checkMyTicketStatus(active1, active2);
         }
       });
     };
@@ -221,23 +243,23 @@
 
       let tiketNo = "";
       let boxText = "";
-      let estimasiMenit = 0;
+      let totalMenit = 0;
 
       if (box === "1") {
         tiketNo = formatNomor("A", counterBox1++);
         antrianBox1.push({ nomor: tiketNo, nama: nama });
         boxText = "Photobox 1";
-        
-        // Hitung estimasi waktu berdasarkan antrian Box 1 (Panjang Antrian * 4 Menit)
-        estimasiMenit = antrianBox1.length * DURASI_PER_SESI;
+        totalMenit = antrianBox1.length * DURASI_PER_SESI;
       } else {
         tiketNo = formatNomor("B", counterBox2++);
         antrianBox2.push({ nomor: tiketNo, nama: nama });
         boxText = "Photobox 2";
-        
-        // Hitung estimasi waktu berdasarkan antrian Box 2 (Panjang Antrian * 4 Menit)
-        estimasiMenit = antrianBox2.length * DURASI_PER_SESI;
+        totalMenit = antrianBox2.length * DURASI_PER_SESI;
       }
+
+      // Simpan nomor tiket pengguna aktif di HP ini
+      myTicketNomor = tiketNo;
+      myTicketBox = box;
 
       syncToFirebase();
 
@@ -247,11 +269,63 @@
       document.getElementById("userNama").innerText = nama;
       document.getElementById("userBox").innerText = boxText;
       
-      // Update pesan estimasi waktu tunggu
-      document.getElementById("userEstimasi").innerText = `⏱️ Estimasi Waktu Tunggu: ~${estimasiMenit} Menit`;
+      // Jalankan Timer Berjalan
+      startCountdown(totalMenit * 60);
+    }
+
+    // Fungsi Timer Hitung Mundur Realtime
+    function startCountdown(seconds) {
+      if (countdownInterval) clearInterval(countdownInterval);
+      remainingSeconds = seconds;
+
+      updateTimerDisplay();
+
+      countdownInterval = setInterval(() => {
+        if (remainingSeconds > 0) {
+          remainingSeconds--;
+          updateTimerDisplay();
+        } else {
+          clearInterval(countdownInterval);
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      let m = Math.floor(remainingSeconds / 60);
+      let s = remainingSeconds % 60;
+      let timeFormatted = String(m).padStart(2, '0') + ":" + String(s).padStart(2, '0');
+      
+      let timerElement = document.getElementById("userEstimasi");
+      if (timerElement && !timerElement.classList.contains("timer-active")) {
+        timerElement.innerHTML = `⏱️ Estimasi Sisa Waktu: <strong>${timeFormatted}</strong>`;
+      }
+    }
+
+    // Cek jika nomor antrian pengunjung dipanggil
+    function checkMyTicketStatus(active1, active2) {
+      if (!myTicketNomor) return;
+
+      let isMyTurn = false;
+      if (myTicketBox === "1" && active1.nomor === myTicketNomor) isMyTurn = true;
+      if (myTicketBox === "2" && active2.nomor === myTicketNomor) isMyTurn = true;
+
+      let timerElement = document.getElementById("userEstimasi");
+
+      if (isMyTurn) {
+        if (countdownInterval) clearInterval(countdownInterval);
+        timerElement.className = "timer-box timer-active";
+        timerElement.innerHTML = "📸 <strong>GILIRAN ANDA SEKARANG!</strong><br>Silakan Masuk ke Photobox";
+      }
     }
 
     function resetForm() {
+      if (countdownInterval) clearInterval(countdownInterval);
+      myTicketNomor = null;
+      myTicketBox = null;
+      
+      let timerElement = document.getElementById("userEstimasi");
+      timerElement.className = "timer-box";
+
       document.getElementById("inputNama").value = "";
       document.getElementById("formArea").style.display = "block";
       document.getElementById("ticketResult").style.display = "none";
