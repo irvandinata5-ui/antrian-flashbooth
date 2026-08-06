@@ -4,9 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistem Antrian Flashbooth Multi-Box</title>
-
-  <!-- Library Otomatis QR Code Generator -->
+  
+  <!-- Library QR Code Generator -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Firebase SDK Version 9 (Compat Mode) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
   <style>
     * { box-sizing: border-box; }
@@ -28,21 +32,22 @@
     .btn-reset { background: #ef4444; }
     .btn-reset:hover { background: #dc2626; }
     
-    /* Style Form Pengunjung */
     input, select { width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
     .ticket-result { background: #f0f9ff; border: 2px dashed #0284c7; padding: 15px; border-radius: 8px; text-align: center; display: none; margin-top: 15px; }
     .qr-container { text-align: center; margin: 15px auto; display: flex; justify-content: center; }
     .queue-list { font-size: 13px; color: #64748b; margin-top: 10px; max-height: 130px; overflow-y: auto; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #f1f5f9; }
+    .status-badge { text-align: center; font-size: 11px; color: #16a34a; font-weight: bold; margin-bottom: 10px; }
   </style>
 </head>
 <body>
 
   <h1>FLASHBOOTH QUEUE SYSTEM</h1>
   <p class="subtitle">Sistem Antrian Digital Real-Time dengan Pilihan Photobox & Scan QR Tiket</p>
+  <div class="status-badge" id="dbStatus">⚡ Terhubung ke Realtime Database</div>
 
   <div class="container">
     
-    <!-- DASHBOARD OPERATOR PHOTOBOX 1 -->
+    <!-- PHOTOBOX 1 -->
     <div class="card">
       <h2 class="card-title" style="color:#2563eb;">PHOTOBOX 1</h2>
       <div style="text-align:center; font-size:13px; color:#64748b;">Sedang Foto:</div>
@@ -55,7 +60,7 @@
       <div class="queue-list" id="listQueue1">Belum ada antrian</div>
     </div>
 
-    <!-- DASHBOARD OPERATOR PHOTOBOX 2 -->
+    <!-- PHOTOBOX 2 -->
     <div class="card">
       <h2 class="card-title" style="color:#9333ea;">PHOTOBOX 2</h2>
       <div style="text-align:center; font-size:13px; color:#64748b;">Sedang Foto:</div>
@@ -85,7 +90,6 @@
         <button style="background:#10b981;" onclick="ambilAntrian()">Ambil Nomor Antrian</button>
       </div>
 
-      <!-- Struk Tiket Hasil Input/Scan -->
       <div class="ticket-result" id="ticketResult">
         <div style="font-size:12px; color:#64748b;">Tiket Antrian Anda:</div>
         <div style="font-size:36px; font-weight:bold; color:#0f172a;" id="userNomor">A-001</div>
@@ -96,7 +100,6 @@
 
       <hr style="border:0; border-top:1px solid #f1f5f9; margin:20px 0;">
       
-      <!-- QR CODE UNTUK SCAN PENGUNJUNG -->
       <div style="text-align:center;">
         <strong style="font-size:13px; color:#475569;">Scan QR ini dari HP untuk ambil tiket:</strong>
         <div class="qr-container" id="qrcode"></div>
@@ -106,10 +109,26 @@
   </div>
 
   <script>
-    let antrianBox1 = JSON.parse(localStorage.getItem('antrianBox1')) || [];
-    let antrianBox2 = JSON.parse(localStorage.getItem('antrianBox2')) || [];
-    let counterBox1 = parseInt(localStorage.getItem('counterBox1')) || 1;
-    let counterBox2 = parseInt(localStorage.getItem('counterBox2')) || 1;
+    // Konfigurasi Firebase dari akun Anda
+    const firebaseConfig = {
+      apiKey: "AIzaSyAS6O7RwtIP20DqgZSq9iH-yOypjAkCr6g",
+      authDomain: "flashbooth-photobox.firebaseapp.com",
+      databaseURL: "https://flashbooth-photobox-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "flashbooth-photobox",
+      storageBucket: "flashbooth-photobox.firebasestorage.app",
+      messagingSenderId: "279812178822",
+      appId: "1:279812178822:web:7f963027fda4cc53f12207",
+      measurementId: "G-0P2TFW9ZE0"
+    };
+
+    // Inisialisasi Firebase Realtime Database
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let antrianBox1 = [];
+    let antrianBox2 = [];
+    let counterBox1 = 1;
+    let counterBox2 = 1;
 
     window.onload = function() {
       new QRCode(document.getElementById("qrcode"), {
@@ -117,11 +136,49 @@
         width: 110,
         height: 110
       });
-      renderAll();
+      
+      // Sinkronisasi data real-time dengan Firebase
+      db.ref('flashbooth').on('value', (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+          antrianBox1 = data.antrianBox1 || [];
+          antrianBox2 = data.antrianBox2 || [];
+          counterBox1 = data.counterBox1 || 1;
+          counterBox2 = data.counterBox2 || 1;
+          
+          document.getElementById("displayBox1").innerText = data.activeBox1 ? data.activeBox1.nomor : "A-000";
+          document.getElementById("nameBox1").innerText = data.activeBox1 ? data.activeBox1.nama : "-";
+          
+          document.getElementById("displayBox2").innerText = data.activeBox2 ? data.activeBox2.nomor : "B-000";
+          document.getElementById("nameBox2").innerText = data.activeBox2 ? data.activeBox2.nama : "-";
+          
+          renderQueueLists();
+        }
+      });
     };
 
     function formatNomor(prefix, angka) {
       return prefix + "-" + String(angka).padStart(3, '0');
+    }
+
+    function syncToFirebase(active1 = null, active2 = null) {
+      const currentActive1 = active1 || {
+        nomor: document.getElementById("displayBox1").innerText,
+        nama: document.getElementById("nameBox1").innerText
+      };
+      const currentActive2 = active2 || {
+        nomor: document.getElementById("displayBox2").innerText,
+        nama: document.getElementById("nameBox2").innerText
+      };
+
+      db.ref('flashbooth').set({
+        antrianBox1: antrianBox1,
+        antrianBox2: antrianBox2,
+        counterBox1: counterBox1,
+        counterBox2: counterBox2,
+        activeBox1: currentActive1,
+        activeBox2: currentActive2
+      });
     }
 
     function ambilAntrian() {
@@ -146,8 +203,7 @@
         boxText = "Photobox 2";
       }
 
-      saveData();
-      renderAll();
+      syncToFirebase();
 
       document.getElementById("formArea").style.display = "none";
       document.getElementById("ticketResult").style.display = "block";
@@ -169,19 +225,15 @@
           return;
         }
         let panggil = antrianBox1.shift();
-        document.getElementById("displayBox1").innerText = panggil.nomor;
-        document.getElementById("nameBox1").innerText = panggil.nama;
+        syncToFirebase(panggil, null);
       } else {
         if (antrianBox2.length === 0) {
           alert("Tidak ada antrian di Photobox 2!");
           return;
         }
         let panggil = antrianBox2.shift();
-        document.getElementById("displayBox2").innerText = panggil.nomor;
-        document.getElementById("nameBox2").innerText = panggil.nama;
+        syncToFirebase(null, panggil);
       }
-      saveData();
-      renderAll();
     }
 
     function resetBox(box) {
@@ -189,27 +241,16 @@
         if (box === 1) {
           antrianBox1 = [];
           counterBox1 = 1;
-          document.getElementById("displayBox1").innerText = "A-000";
-          document.getElementById("nameBox1").innerText = "-";
+          syncToFirebase({ nomor: "A-000", nama: "-" }, null);
         } else {
           antrianBox2 = [];
           counterBox2 = 1;
-          document.getElementById("displayBox2").innerText = "B-000";
-          document.getElementById("nameBox2").innerText = "-";
+          syncToFirebase(null, { nomor: "B-000", nama: "-" });
         }
-        saveData();
-        renderAll();
       }
     }
 
-    function saveData() {
-      localStorage.setItem('antrianBox1', JSON.stringify(antrianBox1));
-      localStorage.setItem('antrianBox2', JSON.stringify(antrianBox2));
-      localStorage.setItem('counterBox1', counterBox1);
-      localStorage.setItem('counterBox2', counterBox2);
-    }
-
-    function renderAll() {
+    function renderQueueLists() {
       let html1 = antrianBox1.length === 0 ? "Belum ada antrian" : "";
       antrianBox1.forEach((item, index) => {
         html1 += `<div>${index + 1}. <strong>${item.nomor}</strong> - ${item.nama}</div>`;
