@@ -48,7 +48,6 @@
       100% { transform: scale(1); }
     }
 
-    /* Disembunyikan untuk HP pengunjung */
     .admin-controls { display: none; }
   </style>
 </head>
@@ -117,9 +116,9 @@
         <div style="font-weight:bold; color:#334155;" id="userNama">Nama Pengunjung</div>
         <div style="font-size:12px; color:#64748b; margin-top:5px;" id="userBox">Photobox 1</div>
         
-        <!-- TAMPILAN ESTIMASI WAKTU / COUNTDOWN -->
+        <!-- TAMPILAN ESTIMASI REALTIME -->
         <div class="timer-box" id="userEstimasi">
-          ⏱️ Estimasi Waktu Tunggu: <span id="timerText">04:00</span>
+          ⏱️ Estimasi Sisa Waktu: <span id="timerText">--:--</span>
         </div>
 
         <button style="background:#64748b; margin-top:10px;" onclick="resetForm()">Ambil Antrian Lagi</button>
@@ -136,7 +135,7 @@
   </div>
 
   <script>
-    const DURASI_PER_SESI = 4; // 4 menit per antrian
+    const DURASI_PER_SESI = 4; // 4 Menit per sesi foto
 
     const firebaseConfig = {
       apiKey: "AIzaSyAS6O7RwtIP20DqgZSq9iH-yOypjAkCr6g",
@@ -157,11 +156,8 @@
     let counterBox1 = 1;
     let counterBox2 = 1;
 
-    // Variabel Simpan Tiket Pengunjung
     let myTicketNomor = null;
     let myTicketBox = null;
-    let remainingSeconds = 0;
-    let countdownInterval = null;
 
     window.onload = function() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -182,7 +178,7 @@
         height: 110
       });
       
-      // Realtime Database Listener
+      // Listener Firebase Realtime
       db.ref('flashbooth').on('value', (snapshot) => {
         const data = snapshot.val();
         if (data) {
@@ -202,8 +198,8 @@
           
           renderQueueLists();
           
-          // Cek jika nomor pengunjung sedang dipanggil!
-          checkMyTicketStatus(active1, active2);
+          // Hitung ulang estimasi waktu begitu ada perubahan di database
+          updateDynamicEstimation(active1, active2);
         }
       });
     };
@@ -243,21 +239,17 @@
 
       let tiketNo = "";
       let boxText = "";
-      let totalMenit = 0;
 
       if (box === "1") {
         tiketNo = formatNomor("A", counterBox1++);
         antrianBox1.push({ nomor: tiketNo, nama: nama });
         boxText = "Photobox 1";
-        totalMenit = antrianBox1.length * DURASI_PER_SESI;
       } else {
         tiketNo = formatNomor("B", counterBox2++);
         antrianBox2.push({ nomor: tiketNo, nama: nama });
         boxText = "Photobox 2";
-        totalMenit = antrianBox2.length * DURASI_PER_SESI;
       }
 
-      // Simpan nomor tiket pengguna aktif di HP ini
       myTicketNomor = tiketNo;
       myTicketBox = box;
 
@@ -268,58 +260,39 @@
       document.getElementById("userNomor").innerText = tiketNo;
       document.getElementById("userNama").innerText = nama;
       document.getElementById("userBox").innerText = boxText;
-      
-      // Jalankan Timer Berjalan
-      startCountdown(totalMenit * 60);
     }
 
-    // Fungsi Timer Hitung Mundur Realtime
-    function startCountdown(seconds) {
-      if (countdownInterval) clearInterval(countdownInterval);
-      remainingSeconds = seconds;
-
-      updateTimerDisplay();
-
-      countdownInterval = setInterval(() => {
-        if (remainingSeconds > 0) {
-          remainingSeconds--;
-          updateTimerDisplay();
-        } else {
-          clearInterval(countdownInterval);
-        }
-      }, 1000);
-    }
-
-    function updateTimerDisplay() {
-      let m = Math.floor(remainingSeconds / 60);
-      let s = remainingSeconds % 60;
-      let timeFormatted = String(m).padStart(2, '0') + ":" + String(s).padStart(2, '0');
-      
-      let timerElement = document.getElementById("userEstimasi");
-      if (timerElement && !timerElement.classList.contains("timer-active")) {
-        timerElement.innerHTML = `⏱️ Estimasi Sisa Waktu: <strong>${timeFormatted}</strong>`;
-      }
-    }
-
-    // Cek jika nomor antrian pengunjung dipanggil
-    function checkMyTicketStatus(active1, active2) {
+    // HITUNG ESTIMASI DINAMIS BERDASARKAN POSISI ANTRIAN DI DEPANNYA
+    function updateDynamicEstimation(active1, active2) {
       if (!myTicketNomor) return;
 
-      let isMyTurn = false;
-      if (myTicketBox === "1" && active1.nomor === myTicketNomor) isMyTurn = true;
-      if (myTicketBox === "2" && active2.nomor === myTicketNomor) isMyTurn = true;
-
       let timerElement = document.getElementById("userEstimasi");
 
+      // Cek apakah nomor pengguna sedang dipanggil
+      let isMyTurn = (myTicketBox === "1" && active1.nomor === myTicketNomor) || 
+                     (myTicketBox === "2" && active2.nomor === myTicketNomor);
+
       if (isMyTurn) {
-        if (countdownInterval) clearInterval(countdownInterval);
         timerElement.className = "timer-box timer-active";
         timerElement.innerHTML = "📸 <strong>GILIRAN ANDA SEKARANG!</strong><br>Silakan Masuk ke Photobox";
+        return;
+      }
+
+      // Cari posisi tiket saya di daftar antrian
+      let currentQueue = (myTicketBox === "1") ? antrianBox1 : antrianBox2;
+      let positionIndex = currentQueue.findIndex(item => item.nomor === myTicketNomor);
+
+      if (positionIndex !== -1) {
+        // Posisi dalam antrian (0 berarti orang pertama yang akan dipanggil berikutnya)
+        let orangDiDepan = positionIndex; // Berapa orang di daftar tunggu sebelum dia
+        let estMenit = (orangDiDepan + 1) * DURASI_PER_SESI; // Orang di depan + sesi yang sedang jalan
+
+        timerElement.className = "timer-box";
+        timerElement.innerHTML = `⏱️ Estimasi Sisa Waktu: <strong>~${estMenit} Menit</strong><br><small style="font-size:11px; opacity:0.8;">(${orangDiDepan} antrian di depan Anda)</small>`;
       }
     }
 
     function resetForm() {
-      if (countdownInterval) clearInterval(countdownInterval);
       myTicketNomor = null;
       myTicketBox = null;
       
