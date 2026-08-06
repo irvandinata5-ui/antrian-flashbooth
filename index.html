@@ -3,44 +3,75 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antrian Flashbooth</title>
+  <title>Antrian Flashbooth Multi-Box</title>
   <style>
-    body { font-family: Arial, sans-serif; text-align: center; background-color: #f4f4f9; padding: 20px; }
-    .card { background: white; padding: 20px; margin: 20px auto; max-width: 400px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    .nomor { font-size: 60px; font-weight: bold; color: #4A90E2; margin: 20px 0; }
-    button { background: #4A90E2; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; margin: 5px; }
-    button:hover { background: #357ABD; }
+    body { font-family: Arial, sans-serif; text-align: center; background-color: #f4f4f9; padding: 20px; margin: 0; }
+    h1 { margin-bottom: 25px; color: #333; }
+    .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 900px; margin: 0 auto; }
+    .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); flex: 1; min-width: 280px; max-width: 400px; }
+    .card-title { font-size: 22px; font-weight: bold; color: #2c3e50; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-top: 0; }
+    .nomor { font-size: 55px; font-weight: bold; margin: 20px 0; }
+    .box1-color { color: #4A90E2; }
+    .box2-color { color: #9B59B6; }
+    button { color: white; border: none; padding: 12px 18px; font-size: 15px; border-radius: 6px; cursor: pointer; margin: 4px; font-weight: bold; }
+    .btn-box1 { background: #4A90E2; }
+    .btn-box1:hover { background: #357ABD; }
+    .btn-box2 { background: #9B59B6; }
+    .btn-box2:hover { background: #8E44AD; }
     .btn-reset { background: #e74c3c; }
     .btn-reset:hover { background: #c0392b; }
   </style>
 </head>
 <body>
 
-  <h1>FLASHBOOTH QUEUE</h1>
+  <h1>FLASHBOOTH QUEUE SYSTEM</h1>
 
-  <div class="card">
-    <h3>Nomor Dipanggil:</h3>
-    <div class="nomor" id="displayNomor">A-001</div>
-    <button onclick="panggilBerikutnya()">Panggil Berikutnya</button>
-    <button class="btn-reset" onclick="resetAntrian()">Reset</button>
+  <div class="container">
+    <!-- PHOTOBOX 1 -->
+    <div class="card">
+      <h2 class="card-title">PHOTOBOX 1</h2>
+      <div>Nomor Dipanggil:</div>
+      <div class="nomor box1-color" id="displayBox1">A-001</div>
+      <button class="btn-box1" onclick="panggilBox(1)">Panggil Berikutnya</button>
+      <button class="btn-reset" onclick="resetBox(1)">Reset</button>
+    </div>
+
+    <!-- PHOTOBOX 2 -->
+    <div class="card">
+      <h2 class="card-title">PHOTOBOX 2</h2>
+      <div>Nomor Dipanggil:</div>
+      <div class="nomor box2-color" id="displayBox2">B-001</div>
+      <button class="btn-box2" onclick="panggilBox(2)">Panggil Berikutnya</button>
+      <button class="btn-reset" onclick="resetBox(2)">Reset</button>
+    </div>
   </div>
 
   <script>
-    let nomorSekarang = 1;
+    let nomorBox1 = 1;
+    let nomorBox2 = 1;
 
-    function updateDisplay() {
-      let nomorFormatted = "A-" + String(nomorSekarang).padStart(3, '0');
-      document.getElementById("displayNomor").innerText = nomorFormatted;
+    function formatNomor(prefix, angka) {
+      return prefix + "-" + String(angka).padStart(3, '0');
     }
 
-    function panggilBerikutnya() {
-      nomorSekarang++;
-      updateDisplay();
+    function panggilBox(box) {
+      if (box === 1) {
+        nomorBox1++;
+        document.getElementById("displayBox1").innerText = formatNomor("A", nomorBox1);
+      } else if (box === 2) {
+        nomorBox2++;
+        document.getElementById("displayBox2").innerText = formatNomor("B", nomorBox2);
+      }
     }
 
-    function resetAntrian() {
-      nomorSekarang = 1;
-      updateDisplay();
+    function resetBox(box) {
+      if (box === 1) {
+        nomorBox1 = 1;
+        document.getElementById("displayBox1").innerText = formatNomor("A", nomorBox1);
+      } else if (box === 2) {
+        nomorBox2 = 1;
+        document.getElementById("displayBox2").innerText = formatNomor("B", nomorBox2);
+      }
     }
   </script>
 
