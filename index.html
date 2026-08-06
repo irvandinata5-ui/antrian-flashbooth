@@ -3,75 +3,226 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antrian Flashbooth Multi-Box</title>
+  <title>Sistem Antrian Flashbooth</title>
+  <!-- Library QR Code Generator Gratis -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: Arial, sans-serif; text-align: center; background-color: #f4f4f9; padding: 20px; margin: 0; }
-    h1 { margin-bottom: 25px; color: #333; }
-    .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 900px; margin: 0 auto; }
-    .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); flex: 1; min-width: 280px; max-width: 400px; }
-    .card-title { font-size: 22px; font-weight: bold; color: #2c3e50; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-top: 0; }
-    .nomor { font-size: 55px; font-weight: bold; margin: 20px 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; text-align: center; background-color: #f0f2f5; margin: 0; padding: 20px; color: #333; }
+    h1 { margin-bottom: 5px; color: #1a1a1a; }
+    p.subtitle { color: #666; margin-bottom: 25px; }
+    .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 1100px; margin: 0 auto; }
+    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); flex: 1; min-width: 300px; max-width: 350px; text-align: left; }
+    .card-title { font-size: 20px; font-weight: bold; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-top: 0; text-align: center; }
+    .nomor { font-size: 48px; font-weight: bold; text-align: center; margin: 15px 0 5px 0; }
     .box1-color { color: #4A90E2; }
     .box2-color { color: #9B59B6; }
-    button { color: white; border: none; padding: 12px 18px; font-size: 15px; border-radius: 6px; cursor: pointer; margin: 4px; font-weight: bold; }
+    .customer-name { text-align: center; font-size: 18px; font-weight: 600; color: #555; min-height: 25px; }
+    button { color: white; border: none; padding: 10px 15px; font-size: 14px; border-radius: 6px; cursor: pointer; margin: 4px; font-weight: bold; width: 100%; margin-top: 8px; }
     .btn-box1 { background: #4A90E2; }
     .btn-box1:hover { background: #357ABD; }
     .btn-box2 { background: #9B59B6; }
     .btn-box2:hover { background: #8E44AD; }
     .btn-reset { background: #e74c3c; }
     .btn-reset:hover { background: #c0392b; }
+    
+    /* Style Form Pengunjung */
+    input, select { width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+    .ticket-result { background: #e8f4fd; border: 2px dashed #4A90E2; padding: 15px; border-radius: 8px; text-align: center; display: none; margin-top: 15px; }
+    .qr-container { text-align: center; margin: 15px auto; display: flex; justify-content: center; }
+    .queue-list { font-size: 13px; color: #666; margin-top: 10px; max-height: 120px; overflow-y: auto; background: #fafafa; padding: 8px; border-radius: 6px; }
   </style>
 </head>
 <body>
 
-  <h1>FLASHBOOTH QUEUE SYSTEM</h1>
+  <h1>FLASHBOOTH SYSTEM</h1>
+  <p class="subtitle">Sistem Antrian Digital Real-Time</p>
 
   <div class="container">
-    <!-- PHOTOBOX 1 -->
+    
+    <!-- DASHBOARD OPERATOR PHOTOBOX 1 -->
     <div class="card">
-      <h2 class="card-title">PHOTOBOX 1</h2>
-      <div>Nomor Dipanggil:</div>
-      <div class="nomor box1-color" id="displayBox1">A-001</div>
-      <button class="btn-box1" onclick="panggilBox(1)">Panggil Berikutnya</button>
-      <button class="btn-reset" onclick="resetBox(1)">Reset</button>
+      <h2 class="card-title" style="color:#4A90E2;">PHOTOBOX 1</h2>
+      <div style="text-align:center; font-size:13px; color:#777;">Sedang Foto:</div>
+      <div class="nomor box1-color" id="displayBox1">A-000</div>
+      <div class="customer-name" id="nameBox1">-</div>
+      <button class="btn-box1" onclick="panggilBerikutnya(1)">Panggil Berikutnya</button>
+      <button class="btn-reset" onclick="resetBox(1)">Reset Antrian</button>
+      <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
+      <strong>Daftar Menunggu Box 1:</strong>
+      <div class="queue-list" id="listQueue1">Belum ada antrian</div>
     </div>
 
-    <!-- PHOTOBOX 2 -->
+    <!-- DASHBOARD OPERATOR PHOTOBOX 2 -->
     <div class="card">
-      <h2 class="card-title">PHOTOBOX 2</h2>
-      <div>Nomor Dipanggil:</div>
-      <div class="nomor box2-color" id="displayBox2">B-001</div>
-      <button class="btn-box2" onclick="panggilBox(2)">Panggil Berikutnya</button>
-      <button class="btn-reset" onclick="resetBox(2)">Reset</button>
+      <h2 class="card-title" style="color:#9B59B6;">PHOTOBOX 2</h2>
+      <div style="text-align:center; font-size:13px; color:#777;">Sedang Foto:</div>
+      <div class="nomor box2-color" id="displayBox2">B-000</div>
+      <div class="customer-name" id="nameBox2">-</div>
+      <button class="btn-box2" onclick="panggilBerikutnya(2)">Panggil Berikutnya</button>
+      <button class="btn-reset" onclick="resetBox(2)">Reset Antrian</button>
+      <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
+      <strong>Daftar Menunggu Box 2:</strong>
+      <div class="queue-list" id="listQueue2">Belum ada antrian</div>
     </div>
+
+    <!-- FORM PENGUNJUNG & QR CODE -->
+    <div class="card">
+      <h2 class="card-title" style="color:#2c3e50;">AMBIL TIKET</h2>
+      
+      <div id="formArea">
+        <label><strong>Nama Pemesan:</strong></label>
+        <input type="text" id="inputNama" placeholder="Masukkan nama Anda..." required>
+
+        <label><strong>Pilih Photobox:</strong></label>
+        <select id="inputBox">
+          <option value="1">Photobox 1 (A)</option>
+          <option value="2">Photobox 2 (B)</option>
+        </select>
+
+        <button style="background:#2ecc71;" onclick="ambilAntrian()">Ambil Nomor Antrian</button>
+      </div>
+
+      <!-- Struk Tiket Hasil Scan/Input -->
+      <div class="ticket-result" id="ticketResult">
+        <div style="font-size:12px; color:#555;">Tiket Antrian Anda:</div>
+        <div style="font-size:36px; font-weight:bold; color:#2c3e50;" id="userNomor">A-001</div>
+        <div style="font-weight:bold;" id="userNama">Nama Pengunjung</div>
+        <div style="font-size:12px; color:#777; margin-top:5px;" id="userBox">Photobox 1</div>
+        <button style="background:#7f8c8d; margin-top:10px;" onclick="resetForm()">Ambil Antrian Lagi</button>
+      </div>
+
+      <hr style="border:0; border-top:1px solid #eee; margin:20px 0;">
+      
+      <!-- QR CODE UNTUK CUSTOMER SCAN DARI HP -->
+      <div style="text-align:center;">
+        <strong style="font-size:13px;">Scan QR ini untuk ambil tiket di HP:</strong>
+        <div class="qr-container" id="qrcode"></div>
+      </div>
+    </div>
+
   </div>
 
   <script>
-    let nomorBox1 = 1;
-    let nomorBox2 = 1;
+    // Data Antrian disimpan di memori browser (localStorage)
+    let antrianBox1 = JSON.parse(localStorage.getItem('antrianBox1')) || [];
+    let antrianBox2 = JSON.parse(localStorage.getItem('antrianBox2')) || [];
+    let counterBox1 = parseInt(localStorage.getItem('counterBox1')) || 1;
+    let counterBox2 = parseInt(localStorage.getItem('counterBox2')) || 1;
+
+    // Generate QR Code otomatis berdasarkan URL web saat ini
+    window.onload = function() {
+      new QRCode(document.getElementById("qrcode"), {
+        text: window.location.href,
+        width: 110,
+        height: 110
+      });
+      renderAll();
+    };
 
     function formatNomor(prefix, angka) {
       return prefix + "-" + String(angka).padStart(3, '0');
     }
 
-    function panggilBox(box) {
-      if (box === 1) {
-        nomorBox1++;
-        document.getElementById("displayBox1").innerText = formatNomor("A", nomorBox1);
-      } else if (box === 2) {
-        nomorBox2++;
-        document.getElementById("displayBox2").innerText = formatNomor("B", nomorBox2);
+    function ambilAntrian() {
+      let nama = document.getElementById("inputNama").value.trim();
+      let box = document.getElementById("inputBox").value;
+
+      if (!nama) {
+        alert("Silakan masukkan nama Anda terlebih dahulu!");
+        return;
       }
+
+      let tiketNo = "";
+      let boxText = "";
+
+      if (box === "1") {
+        tiketNo = formatNomor("A", counterBox1++);
+        antrianBox1.push({ nomor: tiketNo, nama: nama });
+        boxText = "Photobox 1";
+      } else {
+        tiketNo = formatNomor("B", counterBox2++);
+        antrianBox2.push({ nomor: tiketNo, nama: nama });
+        boxText = "Photobox 2";
+      }
+
+      saveData();
+      renderAll();
+
+      // Tampilkan hasil tiket ke pengunjung
+      document.getElementById("formArea").style.display = "none";
+      document.getElementById("ticketResult").style.display = "block";
+      document.getElementById("userNomor").innerText = tiketNo;
+      document.getElementById("userNama").innerText = nama;
+      document.getElementById("userBox").innerText = boxText;
+    }
+
+    function resetForm() {
+      document.getElementById("inputNama").value = "";
+      document.getElementById("formArea").style.display = "block";
+      document.getElementById("ticketResult").style.display = "none";
+    }
+
+    function panggilBerikutnya(box) {
+      if (box === 1) {
+        if (antrianBox1.length === 0) {
+          alert("Tidak ada antrian di Photobox 1!");
+          return;
+        }
+        let panggil = antrianBox1.shift();
+        document.getElementById("displayBox1").innerText = panggil.nomor;
+        document.getElementById("nameBox1").innerText = panggil.nama;
+      } else {
+        if (antrianBox2.length === 0) {
+          alert("Tidak ada antrian di Photobox 2!");
+          return;
+        }
+        let panggil = antrianBox2.shift();
+        document.getElementById("displayBox2").innerText = panggil.nomor;
+        document.getElementById("nameBox2").innerText = panggil.nama;
+      }
+      saveData();
+      renderAll();
     }
 
     function resetBox(box) {
-      if (box === 1) {
-        nomorBox1 = 1;
-        document.getElementById("displayBox1").innerText = formatNomor("A", nomorBox1);
-      } else if (box === 2) {
-        nomorBox2 = 1;
-        document.getElementById("displayBox2").innerText = formatNomor("B", nomorBox2);
+      if (confirm("Yakin ingin mengosongkan antrian Box " + box + "?")) {
+        if (box === 1) {
+          antrianBox1 = [];
+          counterBox1 = 1;
+          document.getElementById("displayBox1").innerText = "A-000";
+          document.getElementById("nameBox1").innerText = "-";
+        } else {
+          antrianBox2 = [];
+          counterBox2 = 1;
+          document.getElementById("displayBox2").innerText = "B-000";
+          document.getElementById("nameBox2").innerText = "-";
+        }
+        saveData();
+        renderAll();
       }
+    }
+
+    function saveData() {
+      localStorage.setItem('antrianBox1', JSON.stringify(antrianBox1));
+      localStorage.setItem('antrianBox2', JSON.stringify(antrianBox2));
+      localStorage.setItem('counterBox1', counterBox1);
+      localStorage.setItem('counterBox2', counterBox2);
+    }
+
+    function renderAll() {
+      // Render daftar tunggu Box 1
+      let html1 = antrianBox1.length === 0 ? "Belum ada antrian" : "";
+      antrianBox1.forEach((item, index) => {
+        html1 += `<div>${index + 1}. <strong>${item.nomor}</strong> - ${item.nama}</div>`;
+      });
+      document.getElementById("listQueue1").innerHTML = html1;
+
+      // Render daftar tunggu Box 2
+      let html2 = antrianBox2.length === 0 ? "Belum ada antrian" : "";
+      antrianBox2.forEach((item, index) => {
+        html2 += `<div>${index + 1}. <strong>${item.nomor}</strong> - ${item.nama}</div>`;
+      });
+      document.getElementById("listQueue2").innerHTML = html2;
     }
   </script>
 
