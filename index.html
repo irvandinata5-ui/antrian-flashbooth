@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Antrian Flashbooth</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; background-color: #f4f4f9; padding: 20px; }
+    .card { background: white; padding: 20px; margin: 20px auto; max-width: 400px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .nomor { font-size: 60px; font-weight: bold; color: #4A90E2; margin: 20px 0; }
+    button { background: #4A90E2; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; margin: 5px; }
+    button:hover { background: #357ABD; }
+    .btn-reset { background: #e74c3c; }
+    .btn-reset:hover { background: #c0392b; }
+  </style>
+</head>
+<body>
+
+  <h1>FLASHBOOTH QUEUE</h1>
+
+  <div class="card">
+    <h3>Nomor Dipanggil:</h3>
+    <div class="nomor" id="displayNomor">A-001</div>
+    <button onclick="panggilBerikutnya()">Panggil Berikutnya</button>
+    <button class="btn-reset" onclick="resetAntrian()">Reset</button>
+  </div>
+
+  <script>
+    let nomorSekarang = 1;
+
+    function updateDisplay() {
+      let nomorFormatted = "A-" + String(nomorSekarang).padStart(3, '0');
+      document.getElementById("displayNomor").innerText = nomorFormatted;
+    }
+
+    function panggilBerikutnya() {
+      nomorSekarang++;
+      updateDisplay();
+    }
+
+    function resetAntrian() {
+      nomorSekarang = 1;
+      updateDisplay();
+    }
+  </script>
+
+</body>
+</html>
